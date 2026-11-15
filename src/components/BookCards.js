@@ -1,11 +1,9 @@
 import React from 'react';
-import {Pressable, Text, View, useWindowDimensions} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius, shadows, type, themedStyles } from '../constants/theme';
 import { STATUS } from '../constants/options';
-import { percent } from '../utils/format';
 import BookCover from './BookCover';
-import ProgressBar from './ProgressBar';
 import StarRating from './StarRating';
 import { StatusBadge } from './Chip';
 import { t } from '../i18n';
@@ -30,17 +28,16 @@ function FavouriteButton({ book, onToggle }) {
 }
 
 // Two-column grid card used on the bookshelf
-export function BookGridCard({ book, onPress, onToggleFavourite }) {
-  const { width } = useWindowDimensions();
-  const cardWidth = Math.floor((Math.min(width, 640) - 40 - 12) / 2);
-  const coverWidth = cardWidth - 24;
-  const pct = percent(book.current_page, book.total_pages);
+export function BookGridCard({ book, onPress, onToggleFavourite, cardWidth = 160 }) {
+  if (!book) return null;
+  const safeWidth = Math.max(112, Math.floor(cardWidth));
+  const coverWidth = safeWidth - 24;
   return (
     <Pressable
       onPress={() => onPress(book)}
       accessibilityRole="button"
       accessibilityLabel={`${book.title} by ${book.author}`}
-      style={({ pressed }) => [styles.gridCard, { width: cardWidth }, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}
+      style={({ pressed }) => [styles.gridCard, { width: safeWidth }, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}
     >
       <View style={{ alignItems: 'center' }}>
         <BookCover book={book} width={coverWidth} />
@@ -57,15 +54,7 @@ export function BookGridCard({ book, onPress, onToggleFavourite }) {
           </View>
         ) : null}
         <View style={styles.heartPos}><FavouriteButton book={book} onToggle={onToggleFavourite} /></View>
-        {book.status === STATUS.READING ? (
-          <View style={styles.progressOverlay}>
-            <View style={styles.progressTextRow}>
-              <Text style={styles.progressText}>{pct}%</Text>
-              <Text style={styles.progressText}>{book.current_page}/{book.total_pages}p</Text>
-            </View>
-            <ProgressBar value={pct} height={4} color={colors.gold} pip={false} style={{ backgroundColor: 'rgba(255,255,255,0.35)' }} />
-          </View>
-        ) : null}
+
       </View>
       <Text style={styles.genre} numberOfLines={1}>{t(book.genre)}</Text>
       <Text style={styles.gridTitle} numberOfLines={2}>{book.title}</Text>
@@ -85,7 +74,6 @@ export function BookGridCard({ book, onPress, onToggleFavourite }) {
 
 // Full-width row used for the list layout
 export function BookListRow({ book, onPress, onToggleFavourite }) {
-  const pct = percent(book.current_page, book.total_pages);
   return (
     <Pressable
       onPress={() => onPress(book)}
@@ -102,12 +90,7 @@ export function BookListRow({ book, onPress, onToggleFavourite }) {
           <StatusBadge status={book.status} small />
           {book.rating > 0 ? <StarRating value={book.rating} size={13} gap={0} /> : null}
         </View>
-        {book.status === STATUS.READING ? (
-          <View style={{ marginTop: 6 }}>
-            <ProgressBar value={pct} height={5} />
-            <Text style={[type.small, { marginTop: 3 }]}>{t('{pct}% · p. {a} of {b}', { pct, a: book.current_page, b: book.total_pages })}</Text>
-          </View>
-        ) : null}
+
       </View>
       {onToggleFavourite ? <FavouriteButton book={book} onToggle={onToggleFavourite} /> : null}
     </Pressable>
@@ -136,12 +119,12 @@ const styles = themedStyles(() => ({
     backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12, borderWidth: 1, borderColor: colors.border, ...shadows.card,
   },
   heartPos: { position: 'absolute', top: 6, right: 6 },
-  heart: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
+  heart: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   doneBadge: {
     position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: colors.primary, paddingHorizontal: 8, height: 22, borderRadius: 11,
   },
-  doneText: { fontFamily: fonts.sansBold, fontSize: 10.5, color: colors.white },
+  doneText: { fontFamily: fonts.sansBold, fontSize: 10.5, color: colors.surface },
   progressOverlay: { position: 'absolute', left: 8, right: 8, bottom: 8 },
   progressTextRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   progressText: { fontFamily: fonts.sansBold, fontSize: 10.5, color: colors.white, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
@@ -159,7 +142,7 @@ const styles = themedStyles(() => ({
     flexDirection: 'row', gap: 14, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12,
     borderWidth: 1, borderColor: colors.border, alignItems: 'flex-start', ...shadows.card,
   },
-  railRating: { position: 'absolute', top: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: 'rgba(255,255,255,0.94)', paddingHorizontal: 6, height: 20, borderRadius: 10 },
+  railRating: { position: 'absolute', top: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: colors.surface, paddingHorizontal: 6, height: 20, borderRadius: 10 },
   railRatingText: { fontFamily: fonts.sansBold, fontSize: 10.5, color: colors.text },
   railTitle: { fontFamily: fonts.serif, fontSize: 14, lineHeight: 18, color: colors.text, marginTop: 8 },
   railMeta: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 1 },

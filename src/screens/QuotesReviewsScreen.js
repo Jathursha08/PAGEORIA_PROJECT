@@ -25,6 +25,7 @@ import SearchBar from '../components/SearchBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import StarRating from '../components/StarRating';
 import { t } from '../i18n';
+import { quoteScriptStyle } from '../utils/tamilText';
 
 const blankQuote = (book) => ({
   quote_text: '', book_id: book?.id ?? null, author: book?.author || '', note: '', page_number: '', date_saved: todayISO(),
@@ -36,6 +37,7 @@ const blankReview = (book) => ({
 export default function QuotesReviewsScreen({ navigation, route }) {
   const { showToast } = useToast();
   const [tab, setTab] = useState(route.params?.initialTab || 'quotes');
+  const quotesTab = route.name === 'Quotes';
   const [search, setSearch] = useState('');
   const [bookFilter, setBookFilter] = useState(null);
   const [ratingFilter, setRatingFilter] = useState(null);
@@ -169,23 +171,23 @@ export default function QuotesReviewsScreen({ navigation, route }) {
   return (
     <Page>
       <ScreenHeader
-        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        onBack={!quotesTab && navigation.canGoBack() ? () => navigation.goBack() : undefined}
         eyebrow={t('ARCHIVAL PASSAGES & CRITIQUES')}
-        title={t('Quotes & Reviews')}
-        subtitle={t('Resonant lines and honest impressions.')}
+        title={t(quotesTab ? 'My Quotes' : 'Quotes & Reviews')}
+        subtitle={t(quotesTab ? 'A collection of lines worth keeping.' : 'Resonant lines and honest impressions.')}
       />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60, paddingTop: 6 }} keyboardShouldPersistTaps="handled">
-        <SegmentedTabs
+        {!quotesTab ? <SegmentedTabs
           value={tab}
           onChange={(k) => { setTab(k); setSearch(''); }}
           tabs={[
             { key: 'quotes', label: 'Quotes', icon: 'format-quote-close', count: quoteTotal },
             { key: 'reviews', label: 'Reviews', icon: 'star-circle-outline', count: data.reviewCounts.all },
           ]}
-        />
+        /> : null}
         {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
-        {tab === 'quotes' ? (
+        {(quotesTab || tab === 'quotes') ? (
           <View style={{ marginTop: 16, gap: 12 }}>
             <Button title={t('Save a Quote')} icon="plus" onPress={() => openNewQuote(bookFilter)} />
             <SearchBar value={search} onChangeText={setSearch} placeholder={t('Search quote lines, authors, books…')} />
@@ -203,7 +205,7 @@ export default function QuotesReviewsScreen({ navigation, route }) {
               data.quotes.map((q) => (
                 <View key={q.id} style={styles.quoteCard}>
                   <MaterialCommunityIcons name="format-quote-open" size={26} color={colors.gold} />
-                  <Text style={styles.quoteText}>{q.quote_text}</Text>
+                  <Text style={[styles.quoteText, quoteScriptStyle(q.quote_text)]}>{q.quote_text}</Text>
                   <Pressable onPress={() => navigation.navigate('BookDetails', { bookId: q.book_id })} style={styles.quoteBook} accessibilityRole="button">
                     <BookCover book={{ title: q.book_title, author: q.book_author, cover_uri: q.cover_uri, cover_color: q.cover_color }} width={30} />
                     <View style={{ flex: 1 }}>
@@ -281,7 +283,7 @@ export default function QuotesReviewsScreen({ navigation, route }) {
         saving={saving}
         onDelete={editingId ? () => removeQuote(editingId) : undefined}
       >
-        <TextField label={t('Quote text')} required multiline minHeight={110} value={qForm.quote_text} onChangeText={setQ('quote_text')} error={errors.quote_text} placeholder={t('Type the line you want to keep…')} />
+        <TextField label={t('Quote text')} required multiline minHeight={110} value={qForm.quote_text} onChangeText={setQ('quote_text')} inputStyle={quoteScriptStyle(qForm.quote_text)} error={errors.quote_text} placeholder={t('Type the line you want to keep…')} />
         <BookSelectField label={t('Related book')} required books={books} value={qForm.book_id} error={errors.book_id}
           onChange={(b) => { setQForm((f) => ({ ...f, book_id: b?.id ?? null, author: f.author || b?.author || '' })); setErrors((e) => ({ ...e, book_id: undefined })); }} />
         <TextField label={t('Author')} value={qForm.author} onChangeText={setQ('author')} placeholder={t('Who wrote it?')} />

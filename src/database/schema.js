@@ -26,20 +26,6 @@ CREATE TABLE IF NOT EXISTS Books (
   updated_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS ReadingSessions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  book_id INTEGER NOT NULL,
-  session_date TEXT NOT NULL,
-  start_page INTEGER NOT NULL,
-  end_page INTEGER NOT NULL,
-  pages_read INTEGER NOT NULL,
-  duration_minutes INTEGER NOT NULL,
-  notes TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  FOREIGN KEY (book_id) REFERENCES Books (id) ON DELETE CASCADE
-);
-
 CREATE TABLE IF NOT EXISTS JournalEntries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   book_id INTEGER,
@@ -92,23 +78,11 @@ CREATE TABLE IF NOT EXISTS Wishlist (
   updated_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS ReadingChallenges (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
-  target_books INTEGER NOT NULL CHECK (target_books > 0),
-  genre TEXT,
-  start_date TEXT NOT NULL,
-  deadline TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS UserProfile (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   display_name TEXT NOT NULL,
   intro TEXT NOT NULL DEFAULT '',
   favourite_genre TEXT NOT NULL DEFAULT '',
-  yearly_goal INTEGER NOT NULL DEFAULT 12,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -118,8 +92,6 @@ CREATE TABLE IF NOT EXISTS AppMeta (
   value TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_sessions_book ON ReadingSessions (book_id);
-CREATE INDEX IF NOT EXISTS idx_sessions_date ON ReadingSessions (session_date);
 CREATE INDEX IF NOT EXISTS idx_journal_book ON JournalEntries (book_id);
 CREATE INDEX IF NOT EXISTS idx_quotes_book ON Quotes (book_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_book ON Reviews (book_id);

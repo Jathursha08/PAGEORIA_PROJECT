@@ -112,7 +112,7 @@ export default function SettingsScreen({ navigation }) {
             <Text style={type.h3}>{t('Upload books')}</Text>
           </View>
           <Text style={type.bodySoft}>
-            {t('Add many books at once from a .csv or .json file. Books already on your shelf are skipped. Columns: title, author, genre, total_pages, current_page, status, rating, description.')}
+            {t('Add many books at once from a .csv or .json file. Books already on your shelf are skipped. Columns: title, author, genre, total_pages, status, rating, description.')}
           </Text>
           <Button title="Import books from file" icon="file-upload-outline" loading={busy === 'import'} onPress={() => run('import', () => runImportWithSummary(showToast))} />
           <View style={{ flexDirection: 'row', gap: 10 }}>

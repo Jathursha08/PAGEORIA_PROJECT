@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {Platform, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, shadows, type, themedStyles } from '../constants/theme';
 import { STATUS, STATUSES, STATUS_SHORT } from '../constants/options';
 import {
-  deleteBook, getBookById, getJournalEntries, getQuotes, getReviews, getSessions, setBookFile, setBookProgress, toggleFavourite,
+  deleteBook, getBookById, getJournalEntries, getQuotes, getReviews, setBookFile, toggleFavourite,
   updateBook,
 } from '../database/databaseServices';
 import { useFocusData } from '../utils/hooks';
+import { quoteScriptStyle } from '../utils/tamilText';
 import { formatDate, relativeDay } from '../utils/dates';
 import { formatMinutes, percent, truncate } from '../utils/format';
 import { confirmDelete } from '../utils/confirm';
@@ -21,7 +22,6 @@ import { openBookFile, pickBookFile, removeStoredFile, storeBookFile, storedFile
 import { FilterChip, StatusBadge, Tag } from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import LoadingView from '../components/LoadingView';
-import ProgressBar from '../components/ProgressBar';
 import { Page } from '../components/ScreenScroll';
 import ScreenHeader, { IconButton } from '../components/ScreenHeader';
 import StarRating from '../components/StarRating';
@@ -47,27 +47,19 @@ export default function BookDetailsScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
   const { bookId } = route.params;
-  const [tab, setTab] = useState('sessions');
-  const [pageInput, setPageInput] = useState('');
-  const [savingPage, setSavingPage] = useState(false);
-
+  const [tab, setTab] = useState('journal');
   const { data, loading, error, reload } = useFocusData(async () => {
     const book = await getBookById(bookId);
     if (!book) return { book: null };
-    const [sessions, journal, quotes, reviews] = await Promise.all([
-      getSessions({ bookId }),
+    const [journal, quotes, reviews] = await Promise.all([
       getJournalEntries({ bookId }),
       getQuotes({ bookId }),
       getReviews({ bookId }),
     ]);
-    return { book, sessions, journal, quotes, reviews };
+    return { book, journal, quotes, reviews };
   }, [bookId]);
 
   const book = data?.book;
-
-  useEffect(() => {
-    if (book) setPageInput(String(book.current_page));
-  }, [book?.current_page, book?.id]);
 
   if (loading && !data) return <LoadingView label={t('Opening the book…')} />;
   if (!book) {
@@ -78,13 +70,6 @@ export default function BookDetailsScreen({ navigation, route }) {
       </Page>
     );
   }
-
-  const pct = percent(book.current_page, book.total_pages);
-  const remaining = Math.max(0, book.total_pages - book.current_page);
-  const totalMinutes = (data.sessions || []).reduce((s, x) => s + x.duration_minutes, 0);
-  const totalPagesLogged = (data.sessions || []).reduce((s, x) => s + x.pages_read, 0);
-  const pace = totalMinutes > 0 ? Math.round((totalPagesLogged / totalMinutes) * 60) : 0;
-  const estHours = pace > 0 ? (remaining / pace) : 0;
 
   const handleFavourite = async () => {
     try {
@@ -99,11 +84,11 @@ export default function BookDetailsScreen({ navigation, route }) {
   const handleDelete = () =>
     confirmDelete({
       title: t('Delete “{title}”?', { title: truncate(book.title, 30) }),
-      message: t('Its reading sessions, quotes and reviews will be removed too. Journal entries are kept. This cannot be undone.'),
+      message: t('Its quotes and reviews will be removed too. Journal entries are kept. This cannot be undone.'),
       onConfirm: async () => {
         try {
           await deleteBook(book.id);
-          removeStoredFile(book.file_path);
+          await removeStoredFile(book.file_path);
           showToast(t('Book deleted'));
           navigation.goBack();
         } catch (e) {
@@ -118,7 +103,7 @@ export default function BookDetailsScreen({ navigation, route }) {
       if (!picked) return;
       const info = await storeBookFile(picked, book.id);
       await setBookFile(book.id, info);
-      if (book.file_path) removeStoredFile(book.file_path);
+      if (book.file_path) await removeStoredFile(book.file_path);
       showToast(t('Book file uploaded'));
       reload();
     } catch (e) {
@@ -128,7 +113,11 @@ export default function BookDetailsScreen({ navigation, route }) {
 
   const openFile = async () => {
     try {
-      await openBookFile(book);
+      if ((book.file_name || '').toLowerCase().endsWith('.pdf') && Platform.OS !== 'web') {
+        navigation.navigate('PdfReader', { bookId: book.id });
+      } else {
+        await openBookFile(book);
+      }
     } catch (e) {
       showToast(e.message, 'error');
     }
@@ -142,7 +131,7 @@ export default function BookDetailsScreen({ navigation, route }) {
       onConfirm: async () => {
         try {
           await setBookFile(book.id, null);
-          removeStoredFile(book.file_path);
+          await removeStoredFile(book.file_path);
           showToast(t('File removed'));
           reload();
         } catch (e) {
@@ -150,27 +139,6 @@ export default function BookDetailsScreen({ navigation, route }) {
         }
       },
     });
-
-  const savePage = async (value) => {
-    const raw = String(value ?? pageInput).trim();
-    if (!isNonNegativeInt(raw)) return showToast(t('Enter a whole page number.'), 'error');
-    if (Number(raw) > book.total_pages) return showToast(t('This book has only {n} pages.', { n: book.total_pages }), 'error');
-    setSavingPage(true);
-    try {
-      await setBookProgress(book.id, Number(raw));
-      showToast(Number(raw) >= book.total_pages ? 'Finished! Book marked as completed.' : 'Reading progress updated');
-      await reload();
-    } catch (e) {
-      showToast(e.message || 'Could not update progress.', 'error');
-    } finally {
-      setSavingPage(false);
-    }
-  };
-
-  const nudge = (delta) => {
-    const base = isNonNegativeInt(pageInput) ? Number(pageInput) : book.current_page;
-    setPageInput(String(Math.max(0, Math.min(book.total_pages, base + delta))));
-  };
 
   const changeStatus = async (status) => {
     if (status === book.status) return;
@@ -186,7 +154,6 @@ export default function BookDetailsScreen({ navigation, route }) {
   const toTab = (name, params) => navigation.navigate('Tabs', { screen: name, params });
 
   const tabs = [
-    { key: 'sessions', label: 'Sessions', count: data.sessions.length },
     { key: 'journal', label: 'Journal', count: data.journal.length },
     { key: 'quotes', label: 'Quotes', count: data.quotes.length },
     { key: 'reviews', label: 'Reviews', count: data.reviews.length },
@@ -222,55 +189,15 @@ export default function BookDetailsScreen({ navigation, route }) {
         </View>
 
         <View style={styles.pad}>
-          {/* Journey / progress */}
           <View style={styles.card}>
-            <View style={styles.journeyTop}>
-              <View style={{ flex: 1 }}>
-                <Text style={type.h3}>{t('Reading Journey')}</Text>
-                <Text style={type.small}>{t('Current leaf & pacing')}</Text>
-              </View>
-              <Text style={styles.bigPct}>{pct}%</Text>
-            </View>
-            <ProgressBar value={pct} height={8} style={{ marginTop: 12 }} />
-            <Text style={[type.small, { marginTop: 10 }]}>
-              {remaining > 0 ? t('{n} pages remaining', { n: remaining }) : t('All pages read')}
-              {pace > 0 && remaining > 0 ? ` · ${t('≈ {time} left at {pace} p/h', { time: estHours < 1 ? t('{n} min', { n: Math.round(estHours * 60) }) : t('{n} hrs', { n: estHours.toFixed(1) }), pace })}` : ''}
-            </Text>
-
-            <View style={styles.calibrator}>
-              <Text style={styles.calTitle}>{t('Update reading progress')}</Text>
-              <View style={styles.calRow}>
-                <Pressable onPress={() => nudge(-10)} style={styles.calBtn} accessibilityLabel="Minus ten pages"><Text style={styles.calBtnText}>−10</Text></Pressable>
-                <View style={styles.calInputWrap}>
-                  <Text style={styles.calPrefix}>{t('Page')}</Text>
-                  <TextInput
-                    value={pageInput}
-                    onChangeText={setPageInput}
-                    keyboardType="number-pad"
-                    style={styles.calInput}
-                    accessibilityLabel="Current page"
-                    maxLength={5}
-                  />
-                  <Text style={styles.calPrefix}>/ {book.total_pages}</Text>
-                </View>
-                <Pressable onPress={() => nudge(10)} style={styles.calBtn} accessibilityLabel="Plus ten pages"><Text style={styles.calBtnText}>+10</Text></Pressable>
-                <Pressable onPress={() => savePage()} style={[styles.calBtn, styles.calSave]} accessibilityLabel="Save progress" disabled={savingPage}>
-                  <MaterialCommunityIcons name="check" size={22} color={colors.white} />
-                </Pressable>
-              </View>
-            </View>
-
-            <Text style={[styles.calTitle, { marginTop: 16 }]}>{t('Reading status')}</Text>
+            <Text style={type.h3}>{t('Reading status')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 8 }}>
-              {STATUSES.map((s) => (
-                <FilterChip key={s} label={STATUS_SHORT[s]} active={book.status === s} onPress={() => changeStatus(s)} />
-              ))}
+              {STATUSES.map((status) => <FilterChip key={status} label={STATUS_SHORT[status]} active={book.status === status} onPress={() => changeStatus(status)} />)}
             </ScrollView>
           </View>
 
           {/* Quick actions */}
           <View style={styles.tileGrid}>
-            <ActionTile icon="timer-outline" title={t('Log Session')} subtitle={t('Record pages & time')} onPress={() => navigation.navigate('ReadingTracker', { bookId: book.id, openForm: true, stamp: Date.now() })} />
             <ActionTile icon="feather" title={t('Journal')} subtitle={t('Write a reflection')} tone="gold" onPress={() => toTab('Journal', { openNew: true, bookId: book.id, stamp: Date.now() })} />
           </View>
           <View style={styles.tileGrid}>
@@ -304,7 +231,6 @@ export default function BookDetailsScreen({ navigation, route }) {
             <Text style={[type.body, { marginTop: 8 }]}>{book.description || t('No description yet. Tap edit to add one.')}</Text>
             <View style={styles.infoGrid}>
               <Info label={t('Total pages')} value={String(book.total_pages)} />
-              <Info label={t('Current page')} value={String(book.current_page)} />
               <Info label={t('Date added')} value={formatDate(book.date_added)} />
               <Info label={book.date_completed ? 'Completed' : 'Status'} value={book.date_completed ? formatDate(book.date_completed) : STATUS_SHORT[book.status]} />
             </View>
@@ -317,25 +243,6 @@ export default function BookDetailsScreen({ navigation, route }) {
             ))}
           </ScrollView>
 
-          {tab === 'sessions' && (
-            data.sessions.length === 0 ? (
-              <EmptyState icon="timer-sand" title={t('No sessions yet')} message={t('Log your first reading session for this book.')} actionLabel={t('Log a session')} onAction={() => navigation.navigate('ReadingTracker', { bookId: book.id, openForm: true, stamp: Date.now() })} />
-            ) : (
-              data.sessions.slice(0, 8).map((s) => (
-                <View key={s.id} style={styles.listItem}>
-                  <View style={styles.listIcon}><MaterialCommunityIcons name="clock-outline" size={20} color={colors.primarySoft} /></View>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <Text style={type.title}>{relativeDay(s.session_date)}</Text>
-                      <Tag label={formatMinutes(s.duration_minutes)} tone="plain" />
-                    </View>
-                    <Text style={type.bodySoft}>{t('p. {a} → p. {b} (+{n} pages)', { a: s.start_page, b: s.end_page, n: s.pages_read })}</Text>
-                    {s.notes ? <Text style={styles.noteItalic}>“{truncate(s.notes, 110)}”</Text> : null}
-                  </View>
-                </View>
-              ))
-            )
-          )}
           {tab === 'journal' && (
             data.journal.length === 0 ? (
               <EmptyState icon="feather" title={t('No journal entries')} message={t('Capture your thoughts about this book.')} actionLabel={t('Write an entry')} onAction={() => toTab('Journal', { openNew: true, bookId: book.id, stamp: Date.now() })} />
@@ -358,7 +265,7 @@ export default function BookDetailsScreen({ navigation, route }) {
             ) : (
               data.quotes.map((q) => (
                 <View key={q.id} style={styles.quoteItem}>
-                  <Text style={styles.quoteText}>“{q.quote_text}”</Text>
+                  <Text style={[styles.quoteText, quoteScriptStyle(q.quote_text)]}>“{q.quote_text}”</Text>
                   <Text style={type.small}>{q.page_number ? `p. ${q.page_number} · ` : ''}{formatDate(q.date_saved)}</Text>
                 </View>
               ))
@@ -385,14 +292,14 @@ export default function BookDetailsScreen({ navigation, route }) {
 
       <View style={[styles.resume, { bottom: Math.max(insets.bottom, 12) }]}>
         <Pressable
-          onPress={() => navigation.navigate('ReadingTracker', { bookId: book.id, openForm: true, stamp: Date.now() })}
+          onPress={() => book.file_path ? openFile() : attachFile()}
           style={styles.resumeBtn}
           accessibilityRole="button"
           accessibilityLabel="Resume reading"
         >
           <MaterialCommunityIcons name="book-open-page-variant-outline" size={22} color={colors.white} />
           <Text style={styles.resumeText}>
-            {book.status === STATUS.COMPLETED ? t('Re-read · log a session') : book.current_page > 0 ? t('Resume Reading · p. {n}', { n: book.current_page }) : t('Begin Reading')}
+            {book.file_path ? t('Open Book') : t('Upload book file')}
           </Text>
           <MaterialCommunityIcons name="arrow-right" size={20} color={colors.gold} />
         </Pressable>

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import {FlatList, Pressable, ScrollView, Text, View} from 'react-native';
+import {FlatList, Pressable, ScrollView, Text, View, useWindowDimensions} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius, shadows, type, themedStyles } from '../constants/theme';
 import { GENRES, SORT_OPTIONS, STATUSES, STATUS_SHORT } from '../constants/options';
@@ -19,11 +19,14 @@ import { t, tp } from '../i18n';
 
 export default function BookshelfScreen({ navigation, route }) {
   const { showToast } = useToast();
+  const { width: screenWidth } = useWindowDimensions();
+  const [layout, setLayout] = useState('grid');
+  const columns = layout === 'list' ? 1 : screenWidth >= 1050 ? 5 : screenWidth >= 760 ? 4 : screenWidth >= 550 ? 3 : 2;
+  const cardWidth = Math.max(112, (screenWidth - 40 - (columns - 1) * 12) / columns);
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState(null);
   const [status, setStatus] = useState(null);
   const [sort, setSort] = useState('recent');
-  const [layout, setLayout] = useState('grid');
 
   const { data, loading, error, reload } = useFocusData(
     async () => {
@@ -122,10 +125,10 @@ export default function BookshelfScreen({ navigation, route }) {
   return (
     <Page>
       <FlatList
-        key={layout}
+        key={`${layout}-${columns}`}
         data={books}
         keyExtractor={(b) => String(b.id)}
-        numColumns={layout === 'grid' ? 2 : 1}
+        numColumns={columns}
         columnWrapperStyle={layout === 'grid' ? { gap: 12, paddingHorizontal: 20 } : undefined}
         ListHeaderComponent={header}
         ListEmptyComponent={
@@ -139,7 +142,7 @@ export default function BookshelfScreen({ navigation, route }) {
         }
         renderItem={({ item }) =>
           layout === 'grid' ? (
-            <BookGridCard book={item} onPress={openBook} onToggleFavourite={onToggleFavourite} />
+            <BookGridCard book={item} cardWidth={cardWidth} onPress={openBook} onToggleFavourite={onToggleFavourite} />
           ) : (
             <View style={{ paddingHorizontal: 20 }}>
               <BookListRow book={item} onPress={openBook} onToggleFavourite={onToggleFavourite} />

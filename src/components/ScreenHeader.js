@@ -29,7 +29,7 @@ export default function ScreenHeader({ eyebrow, title, subtitle, onBack, right, 
           {onBack ? (
             <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" style={styles.back}>
               <MaterialCommunityIcons name="arrow-left" size={18} color={colors.primaryText} />
-              <Text style={styles.backText}>{t(backLabel || 'Back')}</Text>
+
             </Pressable>
           ) : (
             <View />

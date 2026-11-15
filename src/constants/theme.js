@@ -12,14 +12,15 @@ export const palettes = {
   sage: {
     ...base,
     isDark: false,
-    background: '#F8F5EF', surface: '#FFFFFF', surfaceTint: '#E8EFEA', parchment: '#FAF7F2',
-    primary: '#3D4E45', primaryText: '#3D4E45', primarySoft: '#5B7065',
-    sage: '#879B80', olive: '#A6AD8A', gold: '#D8B875', ochre: '#B98A4E', terracotta: '#C45A5A', complete: '#4B7B58',
-    text: '#2D312E', textSoft: '#606863', textFaint: '#8A918C',
-    border: '#EAE4DC', borderStrong: '#DDD5C9',
-    danger: '#B3261E', dangerSoft: '#FBE4E2', dangerBorder: '#E8B9B5', goldSoft: '#F7ECD3', overlay: 'rgba(45, 49, 46, 0.45)',
-    softBg: '#F1F3EF', parchmentAlt: '#F4F2EC', segmentBg: '#ECEFE9', roseSoft: '#F6E1DE', roseInk: '#8A3F3A',
-    greenSoft: '#DDEEDF', goldInk: '#7A5A22', holdBg: '#F1E3E0', holdFg: '#8A4A44', plainBg: '#EFEDE7',
+    background: '#FAF6F0', surface: '#FFFCF8', surfaceTint: '#E8EFE7', parchment: '#F5EEE5',
+    primary: '#627C68', primaryText: '#4E6958', primarySoft: '#748D7A',
+    sage: '#94A891', olive: '#A8B49A', gold: '#E8CB9B', ochre: '#9B775B', terracotta: '#B97979', complete: '#63876A',
+    text: '#493A33', textSoft: '#796E66', textFaint: '#9B9086',
+    border: '#EAE0D6', borderStrong: '#DCCFC1',
+    danger: '#A84844', dangerSoft: '#FAE8E5', dangerBorder: '#E7B9B5', goldSoft: '#F8EDDB', overlay: 'rgba(53,41,34,0.46)',
+    softBg: '#F5EEE8', parchmentAlt: '#F3ECE4', segmentBg: '#EFE8E1', roseSoft: '#F6E5E7', roseInk: '#95616A',
+    greenSoft: '#E6F0E5', goldInk: '#866442', holdBg: '#F5E8E5', holdFg: '#945D55', plainBg: '#F1EBE5',
+    lavender: '#EAE4F4', lavenderInk: '#75668C',
   },
   // Warm sepia reading theme
   parchment: {
@@ -38,14 +39,15 @@ export const palettes = {
   midnight: {
     ...base,
     isDark: true,
-    background: '#131715', surface: '#1C2220', surfaceTint: '#25312B', parchment: '#212824',
-    primary: '#3F5C4D', primaryText: '#A8C9B3', primarySoft: '#86AA94',
-    sage: '#86AA94', olive: '#A6AD8A', gold: '#D8B875', ochre: '#D9B27A', terracotta: '#E07A7A', complete: '#7FBF8F',
-    text: '#EDEBE4', textSoft: '#B5B9B2', textFaint: '#848A84',
-    border: '#2C3430', borderStrong: '#3A4540',
-    danger: '#F2877F', dangerSoft: '#3A2220', dangerBorder: '#6B3A36', goldSoft: '#3A3322', overlay: 'rgba(0, 0, 0, 0.62)',
-    softBg: '#242B27', parchmentAlt: '#222925', segmentBg: '#212824', roseSoft: '#3A2626', roseInk: '#F0A8A0',
-    greenSoft: '#22362A', goldInk: '#E5C98C', holdBg: '#3A2926', holdFg: '#E6A59C', plainBg: '#2A322E',
+    background: '#211F20', surface: '#2C2829', surfaceTint: '#343B35', parchment: '#302B2B',
+    primary: '#6D8975', primaryText: '#B5CCB3', primarySoft: '#9FB7A3',
+    sage: '#9BB49B', olive: '#B4BDA7', gold: '#D6B988', ochre: '#D8B698', terracotta: '#D69A9E', complete: '#94B9A0',
+    text: '#EEE3D5', textSoft: '#C5B7AB', textFaint: '#9F9289',
+    border: '#49403C', borderStrong: '#61534C',
+    danger: '#E8A4A0', dangerSoft: '#4A3031', dangerBorder: '#7E4A49', goldSoft: '#44382E', overlay: 'rgba(16,13,13,0.70)',
+    softBg: '#363032', parchmentAlt: '#332E2D', segmentBg: '#3C3634', roseSoft: '#49343C', roseInk: '#E9B0BC',
+    greenSoft: '#354239', goldInk: '#E4C79E', holdBg: '#493432', holdFg: '#E2ACA4', plainBg: '#383335',
+    lavender: '#40384E', lavenderInk: '#C9BAE6',
   },
 };
 
@@ -108,12 +110,12 @@ export const shadows = {
 
 // Typography presets. Getters keep them in sync with the active theme.
 export const type = {
-  get display() { return { fontFamily: fonts.serif, fontSize: 32, lineHeight: 42, color: colors.text, letterSpacing: -0.3 }; },
-  get h1() { return { fontFamily: fonts.serif, fontSize: 28, lineHeight: 38, color: colors.text, letterSpacing: -0.2 }; },
-  get h2() { return { fontFamily: fonts.serif, fontSize: 22, lineHeight: 32, color: colors.text }; },
+  get display() { return { fontFamily: fonts.serif, fontSize: 30, lineHeight: 39, color: colors.text, letterSpacing: -0.3 }; },
+  get h1() { return { fontFamily: fonts.serif, fontSize: 26, lineHeight: 35, color: colors.text, letterSpacing: -0.2 }; },
+  get h2() { return { fontFamily: fonts.serif, fontSize: 21, lineHeight: 30, color: colors.text }; },
   get h3() { return { fontFamily: fonts.serif, fontSize: 18, lineHeight: 27, color: colors.text }; },
   get title() { return { fontFamily: fonts.sansSemi, fontSize: 16, lineHeight: 24, color: colors.text }; },
-  get body() { return { fontFamily: fonts.sans, fontSize: 15, lineHeight: 25, color: colors.text }; },
+  get body() { return { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 23, color: colors.text }; },
   get bodySoft() { return { fontFamily: fonts.sans, fontSize: 14, lineHeight: 22, color: colors.textSoft }; },
   get small() { return { fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 19, color: colors.textSoft }; },
   get label() {

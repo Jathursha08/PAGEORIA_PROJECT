@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import {Animated, Text, View} from 'react-native';
+import {Animated, Platform, Text, View} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts, radius, shadows, themedStyles } from '../constants/theme';
 import { t } from '../i18n';
@@ -15,9 +15,9 @@ export function ToastProvider({ children }) {
     (message, kind = 'success') => {
       if (timer.current) clearTimeout(timer.current);
       setToast({ message, kind });
-      Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+      Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
       timer.current = setTimeout(() => {
-        Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => setToast(null));
+        Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start(() => setToast(null));
       }, 2400);
     },
     [opacity]

@@ -1,12 +1,12 @@
 import React from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {Image, Pressable, ScrollView, Text, View, useWindowDimensions} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, shadows, type, themedStyles } from '../constants/theme';
 import { TAGLINE } from '../constants/options';
 import { getHomeData } from '../database/databaseServices';
 import { useFocusData } from '../utils/hooks';
-import { formatNumber, initials, percent, truncate } from '../utils/format';
+import { formatNumber, initials, truncate } from '../utils/format';
 import { formatDate, greeting, todayISO } from '../utils/dates';
 import { useToast } from '../context/ToastContext';
 import BookCover from '../components/BookCover';
@@ -15,17 +15,16 @@ import Button from '../components/Button';
 import { Tag } from '../components/Chip';
 import ErrorBanner from '../components/ErrorBanner';
 import LoadingView from '../components/LoadingView';
-import ProgressBar from '../components/ProgressBar';
 import { Page } from '../components/ScreenScroll';
 import SectionHeader from '../components/SectionHeader';
 import StatCard from '../components/StatCard';
 import { t } from '../i18n';
 
-function QuickAction({ icon, label, onPress, tone = 'sage' }) {
+function QuickAction({ icon, label, onPress, tone = 'sage', compact = false }) {
   const bg = tone === 'gold' ? colors.gold : colors.surfaceTint;
   const fg = tone === 'gold' ? colors.onGold : colors.primaryText;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.qaItem}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[styles.qaItem, compact && { flexBasis: '44%' }]}>
       <View style={[styles.qaCircle, { backgroundColor: bg }]}>
         <MaterialCommunityIcons name={icon} size={24} color={fg} />
       </View>
@@ -49,6 +48,8 @@ function ShortcutCard({ icon, title, subtitle, onPress }) {
 
 export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { width: viewportWidth } = useWindowDimensions();
+  const compactActions = viewportWidth < 370;
   const { showToast } = useToast();
   const { data, loading, error, reload } = useFocusData(getHomeData, []);
 
@@ -66,14 +67,14 @@ export default function HomeScreen({ navigation }) {
   const lastReading = data.reading[0];
 
   const continueReading = () => {
-    if (lastReading) navigation.navigate('ReadingTracker', { bookId: lastReading.id, openForm: true, stamp: Date.now() });
+    if (lastReading) navigation.navigate('BookDetails', { bookId: lastReading.id });
     else {
-      showToast(t('No book in progress yet — pick one from your shelf.'), 'error');
+      showToast(t('No book marked as reading yet — pick one from your shelf.'), 'error');
       navigation.navigate('Bookshelf');
     }
   };
 
-  const c = data.activeChallenge;
+  
 
   return (
     <Page>
@@ -94,7 +95,7 @@ export default function HomeScreen({ navigation }) {
               <MaterialCommunityIcons name="cog-outline" size={22} color={colors.primaryText} />
             </Pressable>
             <Pressable onPress={() => navigation.navigate('Profile')} accessibilityRole="button" accessibilityLabel={t('Profile')} style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials(data.profile?.display_name)}</Text>
+              {data.profile?.photo_uri ? <Image source={{uri:data.profile.photo_uri}} style={{width:'100%',height:'100%',borderRadius:100}} /> : <Text style={styles.avatarText}>{initials(data.profile?.display_name)}</Text>}
             </Pressable>
           </View>
         </View>
@@ -105,63 +106,37 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.hello}>{greeting()}, {firstName}</Text>
           <Text style={styles.tagline}>{TAGLINE}</Text>
 
-          <View style={styles.streakCard}>
-            <View style={styles.streakIcon}>
-              <MaterialCommunityIcons name="fire" size={22} color={colors.terracotta} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.streakTitle}>
-                {data.streak > 0 ? t('{n}-day reading streak', { n: data.streak }) : t('Start a new reading streak')}
-              </Text>
-              <Text style={type.small}>
-                {data.readingCount > 0
-                  ? t(data.readingCount === 1 ? '{n} book in hand · {p}% through them' : '{n} books in hand · {p}% through them', { n: data.readingCount, p: data.readingProgress })
-                  : 'Log a session today to begin your streak.'}
-              </Text>
-            </View>
-          </View>
-
           {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
-          {/* Stats (all computed from the database) */}
           <View style={styles.statGrid}>
             <StatCard label={t('Shelved')} value={formatNumber(data.totalBooks)} caption={t('Total volumes')} icon="bookshelf" />
-            <StatCard label={t('In hand')} value={formatNumber(data.readingCount)} caption={t('Currently reading')} icon="book-open-variant" />
-          </View>
-          <View style={styles.statGrid}>
-            <StatCard label={t('Finished')} value={formatNumber(data.completedCount)} caption={t('Books completed')} icon="check-circle-outline" tint={colors.complete} tintBg={colors.greenSoft} />
-            <StatCard label={t('Sessions')} value={formatNumber(data.sessions)} caption={t('Reading sessions')} icon="timer-sand" tint={colors.ochre} tintBg={colors.goldSoft} />
-          </View>
-          <View style={styles.statGrid}>
-            <StatCard label={t('Traversed')} value={formatNumber(data.pagesRead)} caption={t('Pages explored')} icon="file-document-outline" />
-            <StatCard label={t('Streak')} value={`${data.streak}`} caption={data.streak === 1 ? 'Day in a row' : 'Days in a row'} icon="fire" tint={colors.terracotta} tintBg={colors.roseSoft} />
+            <StatCard label={t('Finished')} value={formatNumber(data.completedCount)} caption={t('Books completed')} icon="check-circle-outline" />
           </View>
 
           {/* Quick actions */}
           <SectionHeader title={t('Desk Implements')} subtitle={t('Touch to engage')} style={{ marginTop: 22 }} />
           <View style={styles.qaRow}>
-            <QuickAction icon="book-plus-outline" label={t('Add a New Book')} onPress={() => navigation.navigate('AddEditBook')} />
-            <QuickAction icon="book-open-page-variant-outline" label={t('Continue Reading')} onPress={continueReading} />
-            <QuickAction icon="feather" label={t('Write a Journal Entry')} onPress={() => navigation.navigate('Journal', { openNew: true, stamp: Date.now() })} />
-            <QuickAction icon="bookshelf" label={t('Explore My Library')} onPress={() => navigation.navigate('Bookshelf')} tone="gold" />
+            <QuickAction icon="book-plus-outline" label={t('Add a New Book')} compact={compactActions} onPress={() => navigation.navigate('AddEditBook')} />
+            <QuickAction icon="book-open-page-variant-outline" label={t('Continue Reading')} compact={compactActions} onPress={continueReading} />
+            <QuickAction icon="feather" label={t('Write a Journal Entry')} compact={compactActions} onPress={() => navigation.navigate('Journal', { openNew: true, stamp: Date.now() })} />
+            <QuickAction icon="bookshelf" label={t('Explore My Library')} compact={compactActions} onPress={() => navigation.navigate('Bookshelf')} tone="gold" />
           </View>
 
           {/* Currently reading */}
           <SectionHeader
             title={t('Currently Immersed')}
-            subtitle={data.reading.length ? 'Active desk leaves & marginalia' : 'Nothing in progress yet'}
+            subtitle={data.reading.length ? 'Active desk leaves & marginalia' : 'No books currently marked as reading'}
             actionLabel={data.reading.length ? t('{n} active', { n: data.reading.length }) : undefined}
             onAction={() => navigation.navigate('Bookshelf')}
             style={{ marginTop: 22 }}
           />
           {data.reading.length === 0 ? (
             <View style={styles.emptyBox}>
-              <Text style={type.bodySoft}>{t('Mark a book as “Currently Reading” and it will appear here with its progress.')}</Text>
+              <Text style={type.bodySoft}>{t('Mark a book as “Currently Reading” and it will appear here on your shelf.')}</Text>
               <Button title={t('Browse my bookshelf')} small variant="soft" onPress={() => navigation.navigate('Bookshelf')} style={{ marginTop: 10, alignSelf: 'flex-start' }} />
             </View>
           ) : (
             data.reading.slice(0, 3).map((book) => {
-              const pct = percent(book.current_page, book.total_pages);
               return (
                 <Pressable key={book.id} onPress={() => openBook(book)} style={styles.immersed} accessibilityRole="button" accessibilityLabel={book.title}>
                   <View style={styles.immersedStripe} />
@@ -169,18 +144,15 @@ export default function HomeScreen({ navigation }) {
                   <View style={{ flex: 1 }}>
                     <View style={styles.immersedTop}>
                       <Tag label={book.genre} />
-                      <Text style={styles.pctText}>{t('{n}% done', { n: pct })}</Text>
                     </View>
                     <Text style={styles.immersedTitle} numberOfLines={2}>{book.title}</Text>
                     <Text style={type.bodySoft} numberOfLines={1}>{book.author}</Text>
-                    <ProgressBar value={pct} style={{ marginTop: 10 }} />
                     <View style={styles.immersedBottom}>
-                      <Text style={type.small}>{t('p. {a} of {b} · {c} left', { a: book.current_page, b: book.total_pages, c: book.total_pages - book.current_page })}</Text>
                       <Pressable
-                        onPress={() => navigation.navigate('ReadingTracker', { bookId: book.id, openForm: true, stamp: Date.now() })}
+                        onPress={() => openBook(book)}
                         style={styles.continueBtn}
                         accessibilityRole="button"
-                        accessibilityLabel={`Log session for ${book.title}`}
+                        accessibilityLabel={`Open ${book.title}`}
                       >
                         <Text style={styles.continueText}>{t('Continue')}</Text>
                         <MaterialCommunityIcons name="arrow-right" size={14} color={colors.white} />
@@ -190,29 +162,6 @@ export default function HomeScreen({ navigation }) {
                 </Pressable>
               );
             })
-          )}
-
-          {/* Challenge */}
-          {c ? (
-            <Pressable onPress={() => navigation.navigate('Challenges')} style={styles.challenge} accessibilityRole="button" accessibilityLabel="Open reading challenges">
-              <View style={styles.challengeTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.challengeEyebrow}>{c.isCompleted ? t('QUEST COMPLETE') : t('READING CHALLENGE')}</Text>
-                  <Text style={styles.challengeTitle}>{c.title}</Text>
-                </View>
-                <Text style={styles.challengePct}>{c.percent}%</Text>
-              </View>
-              <Text style={styles.challengeSub}>{t('{a} of {b} books completed', { a: c.progress, b: c.target_books })}</Text>
-              <ProgressBar value={c.percent} height={8} color={colors.gold} pip={false} style={{ backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 10 }} />
-              <Text style={styles.challengeFoot}>
-                {c.isCompleted ? t('Beautifully done!') : c.isExpired ? t('Deadline passed') : t('{a} to go · {b} days left', { a: c.remaining, b: c.daysLeft })}
-              </Text>
-            </Pressable>
-          ) : (
-            <Pressable onPress={() => navigation.navigate('Challenges')} style={styles.emptyBox} accessibilityRole="button">
-              <Text style={type.title}>{t('Set your first reading challenge')}</Text>
-              <Text style={type.bodySoft}>{t('Create a goal like “Read 12 books this year”.')}</Text>
-            </Pressable>
           )}
 
           {/* Recently added */}
@@ -235,23 +184,6 @@ export default function HomeScreen({ navigation }) {
             </ScrollView>
           )}
 
-          {/* Shortcuts to the remaining screens */}
-          <SectionHeader title={t('Wander the Sanctuary')} style={{ marginTop: 22 }} />
-          <View style={{ gap: 10 }}>
-            <ShortcutCard icon="timer-outline" title={t('Reading Tracker')} subtitle={t('Log sessions & see your weekly rhythm')} onPress={() => navigation.navigate('ReadingTracker')} />
-            <ShortcutCard icon="format-quote-close" title={t('Quotes & Reviews')} subtitle={t('Your favourite lines and critiques')} onPress={() => navigation.navigate('QuotesReviews')} />
-            <ShortcutCard icon="trophy-outline" title={t('Reading Quests')} subtitle={t('Goals, deadlines and progress')} onPress={() => navigation.navigate('Challenges')} />
-            <ShortcutCard icon="chart-box-outline" title={t('Statistics')} subtitle={t('Literary analytics from your records')} onPress={() => navigation.navigate('Statistics')} />
-          </View>
-
-          {/* Quote of the day */}
-          {data.quote ? (
-            <View style={styles.quoteCard}>
-              <Text style={styles.quoteEyebrow}>{t('FROM YOUR COMMONPLACE BOOK')}</Text>
-              <Text style={styles.quoteText}>“{truncate(data.quote.quote_text, 180)}”</Text>
-              <Text style={styles.quoteBy}>— {data.quote.author || t('Unknown')} · {data.quote.book_title}</Text>
-            </View>
-          ) : null}
         </View>
       </ScrollView>
     </Page>
@@ -259,7 +191,7 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = themedStyles(() => ({
-  brandBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
+  brandBar: { maxWidth: 1120, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
   brandLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logoMark: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   brand: { fontFamily: fonts.serifBold, fontSize: 19, letterSpacing: 2, color: colors.primaryText },
@@ -267,7 +199,7 @@ const styles = themedStyles(() => ({
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surface, ...shadows.card },
   gear: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.serifBold, fontSize: 14, color: colors.onGold },
-  pad: { paddingHorizontal: 20 },
+  pad: { maxWidth: 1120, width: '100%', alignSelf: 'center', paddingHorizontal: 20 },
   eyebrow: { ...type.label, color: colors.ochre, marginTop: 6 },
   hello: { ...type.display, marginTop: 4 },
   tagline: { fontFamily: fonts.serifItalic, fontSize: 15.5, color: colors.textSoft, marginTop: 2 },
@@ -278,7 +210,7 @@ const styles = themedStyles(() => ({
   streakIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   streakTitle: { fontFamily: fonts.sansSemi, fontSize: 15, color: colors.text, marginBottom: 1 },
   statGrid: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  qaRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  qaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   qaItem: { flex: 1, alignItems: 'center', gap: 8 },
   qaCircle: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   qaLabel: { fontFamily: fonts.sansMedium, fontSize: 11.5, lineHeight: 15, color: colors.text, textAlign: 'center' },

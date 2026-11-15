@@ -29,7 +29,8 @@
           "photosPermission": "PAGEORIA uses your photos only to let you choose a cover for a book. Images stay on this device."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "description": "A Digital Book Haven for Reading Journeys, Story Reflections and Creative Imagination.",
     "backgroundColor": "#F8F5EF"

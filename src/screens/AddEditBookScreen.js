@@ -120,7 +120,8 @@ export default function AddEditBookScreen({ navigation, route }) {
   const handlePickFile = async () => {
     try {
       const picked = await pickBookFile();
-      if (picked) setForm((f) => ({ ...f, file: { ...picked, isNew: true } }));
+      if (picked) setForm((f) => ({ ...f, file: { ...picked, isNew: true },
+        total_pages: picked.total_pages ? String(picked.total_pages) : f.total_pages }));
     } catch (e) {
       showToast(e.message || t('Could not choose that file.'), 'error');
     }
@@ -128,7 +129,11 @@ export default function AddEditBookScreen({ navigation, route }) {
 
   const handleOpenFile = async () => {
     try {
-      await openBookFile({ file_path: form.file.file_path, file_name: form.file.name, file_mime: form.file.mime });
+      if (Platform.OS !== 'web' && form.file.name?.toLowerCase().endsWith('.pdf')) {
+        navigation.navigate('PdfReader', { bookId });
+      } else {
+        await openBookFile({ id: bookId, title: form.title, current_page: Number(form.current_page) || 0, file_path: form.file.file_path, file_name: form.file.name, file_mime: form.file.mime });
+      }
     } catch (e) {
       showToast(e.message, 'error');
     }
@@ -140,10 +145,10 @@ export default function AddEditBookScreen({ navigation, route }) {
       if (form.file?.isNew) {
         const info = await storeBookFile(form.file, id);
         await setBookFile(id, info);
-        if (originalFilePath.current) removeStoredFile(originalFilePath.current);
+        if (originalFilePath.current) await removeStoredFile(originalFilePath.current);
       } else if (!form.file && originalFilePath.current) {
         await setBookFile(id, null);
-        removeStoredFile(originalFilePath.current);
+        await removeStoredFile(originalFilePath.current);
       }
     } catch (e) {
       showToast(t('Book saved, but the file could not be attached.'), 'error');
@@ -186,11 +191,11 @@ export default function AddEditBookScreen({ navigation, route }) {
   const handleDelete = () =>
     confirmDelete({
       title: t('Delete this book?'),
-      message: t('Its reading sessions, quotes and reviews will be removed too. Journal entries are kept. This cannot be undone.'),
+      message: t('Its quotes and reviews will be removed too. Journal entries are kept. This cannot be undone.'),
       onConfirm: async () => {
         try {
           await deleteBook(bookId);
-          removeStoredFile(originalFilePath.current);
+          await removeStoredFile(originalFilePath.current);
           showToast(t('Book deleted'));
           navigation.popToTop();
         } catch (e) {
@@ -265,9 +270,10 @@ export default function AddEditBookScreen({ navigation, route }) {
           <SelectChips label={t('Genre')} required options={GENRES} value={form.genre} onChange={set('genre')} error={errors.genre} />
           <TextField label={t('Description')} value={form.description} onChangeText={set('description')} multiline placeholder={t('What is this book about, in your own words?')} />
 
+          {form.file?.total_pages ? <Text style={styles.hint}>PDF pages detected automatically: {form.file.total_pages}</Text> : null}
           <View style={styles.twoCol}>
-            <TextField style={{ flex: 1 }} label={t('Total pages')} required keyboardType="number-pad" value={form.total_pages} onChangeText={set('total_pages')} error={errors.total_pages} placeholder={t('e.g. 412')} />
-            <TextField style={{ flex: 1 }} label={t('Current page')} keyboardType="number-pad" value={form.current_page} onChangeText={set('current_page')} error={errors.current_page} placeholder={t('0')} />
+            <TextField style={{ flex: 1 }} label={t('Total pages')} required keyboardType="number-pad" editable={!(form.file && form.file.name?.toLowerCase().endsWith('.pdf'))} value={form.total_pages} onChangeText={set('total_pages')} error={errors.total_pages} placeholder={t('e.g. 412')} />
+
           </View>
 
           <View>
